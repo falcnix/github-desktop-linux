@@ -8,11 +8,11 @@ transparent and reproducible.
 | Field | Value |
 |---|---|
 | Application | GitHub Desktop |
-| Version | `3.6.5` |
-| Package version | `3.6.5-2` |
+| Version | `3.7.2` |
+| Package version | `3.7.2-1` |
 | Architecture | `amd64` |
-| Electron | `42.0.1` |
-| Source | [`desktop/desktop`](https://github.com/desktop/desktop) tag [`release-3.6.5`](https://github.com/desktop/desktop/releases/tag/release-3.6.5) |
+| Electron | `44.11.2` |
+| Source | [`desktop/desktop`](https://github.com/desktop/desktop) tag [`release-3.7.2`](https://github.com/desktop/desktop/releases/tag/release-3.7.2) |
 | Packaged by | falcnix &lt;falcnix@gmail.com&gt; |
 | Format | Debian binary package (`.deb`) |
 
@@ -60,7 +60,7 @@ The steps are:
 
 ### Release tags and package revisions
 
-Releases are tagged `v<app version>`, e.g. `v3.6.5` or `v3.6.6-beta1`. When
+Releases are tagged `v<app version>`, e.g. `v3.7.2` or `v3.7.3-beta1`. When
 the same upstream version is re-packaged (a packaging fix, a new launcher),
 the Debian revision is bumped with `--revision 2` (or the workflow's
 `revision` input) and the release is tagged `v<app version>-deb2`. The
@@ -80,7 +80,7 @@ and smoke test.
 ### Building it yourself
 
 Requirements: `git`, Node and its bundled npm (the version in upstream's
-`.node-version`, 24.x at the time of writing; 3.7.0 needs npm 11.17 or newer),
+`.node-version`, 24.x at the time of writing; 3.7 needs npm 11.17 or newer),
 Yarn 1.x only for upstream releases before 3.7.0, `dpkg-deb`, a C/C++ toolchain, `python3` and
 `libsecret-1-dev` (for the native modules).
 
@@ -89,7 +89,7 @@ git clone https://github.com/falcnix/github-desktop-linux.git
 cd github-desktop-linux
 
 # Build a specific upstream release (clones into ./build, output in ./dist)
-scripts/build-deb.sh --ref release-3.7.0
+scripts/build-deb.sh --ref release-3.7.2
 
 # Or package an upstream checkout you already have
 scripts/build-deb.sh --src-tree ~/src/desktop --out dist
@@ -111,13 +111,13 @@ secrets to use your own.
 ### Publishing a release
 
 1. Run the **Build .deb** workflow for the upstream tag. It uploads the
-   package to a draft release named after the app version (e.g. `v3.6.5`).
+   package to a draft release named after the app version (e.g. `v3.7.2`).
 2. Review the draft, update the docs and `checksums/` in git, write the
    release name into [`CURRENT_RELEASE`](../CURRENT_RELEASE) and push:
 
    ```bash
-   echo v3.6.5 > CURRENT_RELEASE
-   git commit -am "Release v3.6.5" && git push
+   echo v3.7.2 > CURRENT_RELEASE
+   git commit -am "Release v3.7.2" && git push
    ```
 
    The **Publish release** workflow publishes the draft, creates the git tag
@@ -164,7 +164,7 @@ with Node 24.15.0 on `ubuntu-22.04`.
 Each release publishes a SHA-256 checksum alongside the `.deb`:
 
 ```bash
-sha256sum -c github-desktop_3.6.5-2_amd64.deb.sha256
+sha256sum -c github-desktop_3.7.2-1_amd64.deb.sha256
 ```
 
 The checksums of every release are also committed under [`checksums/`](../checksums).

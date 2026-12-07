@@ -5,7 +5,7 @@ This repository redistributes a Linux build of GitHub Desktop. It is an
 unofficial, community-maintained package and is NOT affiliated with, endorsed
 by, or supported by GitHub, Inc.
 
-The distributed binary packages (currently github-desktop_3.6.5-1_amd64.deb)
+The distributed binary packages (currently github-desktop_3.7.2-1_amd64.deb)
 contain software owned and copyrighted by its respective upstream authors,
 redistributed here under the terms of the MIT License.
 
@@ -30,7 +30,7 @@ Upstream components and attribution
    Source:    https://github.com/electron/electron
    Copyright: (c) Electron contributors (OpenJS Foundation)
    License:   MIT
-   Role:      Application runtime (v42.0.1) bundled in the package.
+   Role:      Application runtime (v44.11.2) bundled in the package.
 
 GitHub Desktop also bundles numerous third-party open-source libraries; their
 licenses are distributed within the application bundle and remain in effect.

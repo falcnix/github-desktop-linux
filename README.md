@@ -15,12 +15,12 @@ distributes the result for Debian-based distributions.
 
 | | |
 |---|---|
-| Application | GitHub Desktop `3.6.5` |
-| Package (download) | `github-desktop_3.6.5-2_amd64.deb` |
-| Debian version | `3.6.5-2` |
+| Application | GitHub Desktop `3.7.2` |
+| Package (download) | `github-desktop_3.7.2-1_amd64.deb` |
+| Debian version | `3.7.2-1` |
 | Architecture | `amd64` (x86-64) |
-| Electron runtime | `42.0.1` |
-| Built from | [`desktop/desktop`](https://github.com/desktop/desktop) tag [`release-3.6.5`](https://github.com/desktop/desktop/releases/tag/release-3.6.5) (MIT) |
+| Electron runtime | `44.11.2` |
+| Built from | [`desktop/desktop`](https://github.com/desktop/desktop) tag [`release-3.7.2`](https://github.com/desktop/desktop/releases/tag/release-3.7.2) (MIT) |
 | License | MIT, see [LICENSE](LICENSE) |
 
 The `.deb` itself is published as a [Release](../../releases) asset rather than
@@ -28,19 +28,49 @@ committed to the repository (it is about 230 MB).
 
 ## Install
 
-Download `github-desktop_3.6.5-2_amd64.deb` from the
+Download `github-desktop_3.7.2-1_amd64.deb` from the
 [latest release](../../releases/latest), then:
 
 ```bash
 # Recommended, resolves dependencies automatically
-sudo apt install ./github-desktop_3.6.5-2_amd64.deb
+sudo apt install ./github-desktop_3.7.2-1_amd64.deb
 
 # Or with dpkg (then fix any missing deps)
-sudo dpkg -i ./github-desktop_3.6.5-2_amd64.deb
+sudo dpkg -i ./github-desktop_3.7.2-1_amd64.deb
 sudo apt-get install -f
 ```
 
 Launch from your application menu, or run `github-desktop` from a terminal.
+
+## Updating an existing install
+
+Check what you have:
+
+```bash
+dpkg-query -W github-desktop
+```
+
+| Installed version | How to update |
+|---|---|
+| `3.7.2-1` | Nothing to do. Future releases arrive on their own (see [Updates](#updates)). |
+| `3.6.5-2` | Just start GitHub Desktop. It finds 3.7.2, downloads it, asks for your password and installs it before opening. That first download (about 230 MB) happens before the window appears, so on a slow connection you may prefer the manual install below. |
+| `3.6.5-1`, `3.5.13~beta1-1`, or anything older | These versions cannot update themselves. Install the new package once by hand (below); after that, updates are automatic. |
+
+Manual update, for any version:
+
+```bash
+# Download the package and its checksum
+curl -LO https://github.com/falcnix/github-desktop-linux/releases/download/v3.7.2/github-desktop_3.7.2-1_amd64.deb
+curl -LO https://github.com/falcnix/github-desktop-linux/releases/download/v3.7.2/github-desktop_3.7.2-1_amd64.deb.sha256
+sha256sum -c github-desktop_3.7.2-1_amd64.deb.sha256
+
+# Close GitHub Desktop, then install over the old version (settings and
+# repositories are kept)
+sudo apt install ./github-desktop_3.7.2-1_amd64.deb
+```
+
+If you have `3.6.5-2` or newer, `github-desktop-update` does the same thing in
+one step.
 
 > [!NOTE]
 > For pre-release builds the Debian version contains a `~` (for example
@@ -51,13 +81,13 @@ Launch from your application menu, or run `github-desktop` from a terminal.
 ### Verify the download
 
 ```bash
-sha256sum -c github-desktop_3.6.5-2_amd64.deb.sha256
+sha256sum -c github-desktop_3.7.2-1_amd64.deb.sha256
 ```
 
 Expected SHA-256:
 
 ```
-43cfe44ff41a6ddda3d8774f225fc2cb25e9c5c02bd94bc332b4dcd0f9555f0f
+@SHA256@
 ```
 
 Checksums for every release are also kept under [`checksums/`](checksums).
@@ -150,7 +180,7 @@ ecosystem are the work of others:
   by Brendan Forster and contributors, the community effort that made Linux
   builds and packaging of GitHub Desktop possible.
 - [Electron](https://github.com/electron/electron): copyright Electron
-  contributors / OpenJS Foundation, the application runtime (v42.0.1).
+  contributors / OpenJS Foundation, the application runtime (v44.11.2).
 - [`electron-installer-debian`](https://github.com/electron-userland/electron-installer-debian):
   the tool that turns the built app into a `.deb`.
 

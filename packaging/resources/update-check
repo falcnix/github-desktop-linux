@@ -34,8 +34,14 @@ set -uo pipefail
 REPO="${GITHUB_DESKTOP_UPDATE_REPO:-falcnix/github-desktop-linux}"
 PACKAGE="github-desktop"
 API="${GITHUB_DESKTOP_UPDATE_API:-https://api.github.com/repos/${REPO}/releases/latest}"
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/github-desktop-linux"
-CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/github-desktop-linux"
+# Per the XDG spec, relative XDG_* paths are invalid and must be ignored.
+case "${XDG_CONFIG_HOME:-}" in /*) config_home="$XDG_CONFIG_HOME" ;; *) config_home="$HOME/.config" ;; esac
+case "${XDG_CACHE_HOME:-}" in /*) cache_home="$XDG_CACHE_HOME" ;; *) cache_home="$HOME/.cache" ;; esac
+CONFIG_DIR="$config_home/github-desktop-linux"
+CACHE_DIR="$cache_home/github-desktop-linux"
+# After a failed install (apt error, no polkit agent, wrong password), the
+# startup check waits this long before asking for the password again.
+RETRY_AFTER=86400
 SELF="$(readlink -f "$0")"
 
 MODE=startup
@@ -77,7 +83,7 @@ fi
 # --- What is the newest release? ---------------------------------------------
 # releases/latest never returns drafts or pre-releases. -q ignores ~/.curlrc,
 # so a user's curl settings cannot change what the API returns.
-release_json="$(curl -q -fsSL --connect-timeout 5 --max-time 10 \
+release_json="$(curl -q -fsSL --connect-timeout 3 --max-time 6 \
   -H 'Accept: application/vnd.github+json' "$API" 2>/dev/null)" || {
   log "could not reach the releases API; skipping"
   exit 2
@@ -121,6 +127,16 @@ if [ "$MODE" = startup ]; then
     log "version $latest was declined earlier; not asking again (run github-desktop-update)"
     exit 0
   fi
+  # "<version> <unix time>" of the last failed install attempt.
+  failed_ver="" failed_at=""
+  if [ -r "$CONFIG_DIR/failed-version" ]; then
+    read -r failed_ver failed_at < "$CONFIG_DIR/failed-version" || :
+  fi
+  case "$failed_at" in ''|*[!0-9]*) failed_at=0 ;; esac
+  if [ "$failed_ver" = "$latest" ] && [ $(( $(date +%s) - failed_at )) -lt "$RETRY_AFTER" ]; then
+    log "installing $latest failed recently; not retrying yet (run github-desktop-update)"
+    exit 0
+  fi
 fi
 
 if ! need pkexec || ! need apt-get; then
@@ -141,8 +157,23 @@ sum_file="$deb_file.sha256"
 if [ "${GITHUB_DESKTOP_UPDATE_LOCK_HELD:-0}" != "1" ] && need flock; then
   exec 9>"$CACHE_DIR/.lock"
   if ! flock -n 9; then
-    log "another update is already in progress; skipping"
-    exit 0
+    if [ "$MODE" = now ]; then
+      # The user asked for the update: wait for the other run, then go on
+      # (its download will be in the cache by then).
+      log "waiting for the update already in progress..."
+      flock 9
+    elif [ -s "$deb_file" ]; then
+      # Another launch is installing the downloaded package right now.
+      # Starting the old app would let apt replace it while it runs, so wait
+      # for that install to finish; the launcher then starts the new version.
+      log "an update is being installed; waiting for it to finish"
+      flock -w 900 9 || :
+      exit 0
+    else
+      # Only a background download is running: start the app right away.
+      log "an update is already downloading; skipping"
+      exit 0
+    fi
   fi
 fi
 
@@ -168,8 +199,18 @@ download() {
   local progress=-s
   [ "$MODE" = now ] && [ -t 2 ] && progress=--progress-bar
   curl -q -fSL -s --connect-timeout 20 --max-time 60 --retry 2 -o "$sum_file" "$sum_url" || return 1
+  local rc=0
   curl -q -fSL $progress --connect-timeout 20 --speed-limit 1024 --speed-time 60 \
-    --retry 2 -C - -o "$part_file" "$deb_url" || return 1
+    -C - -o "$part_file" "$deb_url" || rc=$?
+  if [ "$rc" -eq 33 ]; then
+    # The server (or a proxy) does not support resuming: start over.
+    log "server cannot resume downloads; restarting $deb_name from the beginning"
+    rm -f "$part_file"
+    rc=0
+    curl -q -fSL $progress --connect-timeout 20 --speed-limit 1024 --speed-time 60 \
+      -o "$part_file" "$deb_url" || rc=$?
+  fi
+  [ "$rc" -eq 0 ] || return 1
   if verified "$part_file"; then
     mv -f "$part_file" "$deb_file"
     return 0
@@ -186,7 +227,7 @@ install_now() {
   # without asking; apt still resolves hard dependencies.
   pkexec apt-get install -y --no-install-recommends "$deb_file" || status=$?
   if [ "$status" -eq 0 ]; then
-    rm -f "$deb_file" "$sum_file" "$CONFIG_DIR/skipped-version"
+    rm -f "$deb_file" "$sum_file" "$CONFIG_DIR/skipped-version" "$CONFIG_DIR/failed-version"
     if [ "$MODE" = startup ]; then
       notify "GitHub Desktop updated" "Version $ver is installed and is starting now."
     else
@@ -196,18 +237,23 @@ install_now() {
   fi
   case "$status" in
     126)
-      # The user dismissed the password dialog: respect that for this version.
+      # The user dismissed the password dialog: respect that for this version,
+      # and do not keep a 232 MB download they declined.
       printf '%s\n' "$latest" > "$CONFIG_DIR/skipped-version"
+      rm -f "$deb_file" "$sum_file"
       notify "GitHub Desktop update skipped" \
         "Version $ver will not be offered again. Run 'github-desktop-update' to install it later." ;;
     127)
       # Not authorised, wrong password, or no polkit agent: not a decision by
-      # the user, so offer it again next time. The download is kept.
+      # the user, so it is offered again, but not on every start. The
+      # download is kept.
+      printf '%s %s\n' "$latest" "$(date +%s)" > "$CONFIG_DIR/failed-version"
       notify "GitHub Desktop update not installed" \
         "Could not get administrator rights. Run 'github-desktop-update' in a terminal to install $ver." ;;
     *)
+      printf '%s %s\n' "$latest" "$(date +%s)" > "$CONFIG_DIR/failed-version"
       notify "GitHub Desktop update failed" \
-        "apt-get exited with status $status. It will be tried again next time." ;;
+        "apt-get exited with status $status. It will be tried again tomorrow, or run 'github-desktop-update' to see the error." ;;
   esac
   return 1
 }

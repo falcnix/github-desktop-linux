@@ -3,11 +3,11 @@
 # Build GitHub Desktop from the upstream desktop/desktop source tree and
 # package it as a Debian package.
 #
-#   scripts/build-deb.sh --ref release-3.6.5 [--work build] [--out dist]
+#   scripts/build-deb.sh --ref release-3.7.2 [--work build] [--out dist]
 #   scripts/build-deb.sh --src-tree /path/to/desktop-checkout [--out dist]
 #
 # Options:
-#   --ref <git ref>     Upstream tag/branch to clone (e.g. release-3.6.5).
+#   --ref <git ref>     Upstream tag/branch to clone (e.g. release-3.7.2).
 #   --src-tree <dir>    Use an existing upstream checkout instead of cloning.
 #   --work <dir>        Where to clone into (default: ./build). Ignored with --src-tree.
 #   --out <dir>         Where to put the .deb and .sha256 (default: ./dist).

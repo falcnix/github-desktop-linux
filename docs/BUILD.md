@@ -137,27 +137,27 @@ Extracted from the `.deb` control file:
 
 ```
 Package: github-desktop
-Version: 3.6.5-2
+Version: 3.7.2-1
 Section: devel
 Priority: optional
 Architecture: amd64
 Depends: libgtk-3-0, libnotify4, libnss3, xdg-utils, libatspi2.0-0, libdrm2, libgbm1, libxcb-dri3-0, libsecret-1-0, kde-cli-tools | kde-runtime | trash-cli | libglib2.0-bin | gvfs, libcurl3-gnutls, curl
 Recommends: libasound2t64 | libasound2 | pulseaudio, gnome-keyring, libnotify-bin, pkexec | policykit-1
 Suggests: gnome-keyring, lsb-release
-Installed-Size: 755097
+Installed-Size: 673990
 Maintainer: falcnix <falcnix@gmail.com>
 Homepage: https://github.com/desktop/desktop
 Description: Simple collaboration from your desktop
- GitHub Desktop is an open source, Electron-based Git client. This is an
- unofficial community build of the desktop/desktop source tree for Debian-based
- Linux distributions; it is not affiliated with or supported by GitHub, Inc.
+ GitHub Desktop is an open source, Electron-based Git client. This is an 
+ unofficial community build of the desktop/desktop source tree for Debian-based 
+ Linux distributions; it is not affiliated with or supported by GitHub, Inc. 
  Packaging: https://github.com/falcnix/github-desktop-linux
 ```
 
-Upstream commit: `13b57bd28dcaa94ec55374f814dab7a1645ae3b0` (tag `release-3.6.5`).
+Upstream commit: `c8f8c5f2feec88db4ed21510d221a4b9fc8cb9f1` (tag `release-3.7.2`).
 Built by workflow run
-[36257230801](https://github.com/falcnix/github-desktop-linux/actions/runs/36257230801)
-with Node 24.15.0 on `ubuntu-22.04`.
+[47734222532](https://github.com/falcnix/github-desktop-linux/actions/runs/47734222532)
+with Node 24.22.2 on `ubuntu-22.04`.
 
 ## Verification
 

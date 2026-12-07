@@ -87,7 +87,7 @@ sha256sum -c github-desktop_3.7.2-1_amd64.deb.sha256
 Expected SHA-256:
 
 ```
-@SHA256@
+3b39ab6bed426a59869e6d917753c8d6db8b68b34e422384c7a7403005422388
 ```
 
 Checksums for every release are also kept under [`checksums/`](checksums).

@@ -23,7 +23,7 @@ the download happens in the background while you work.
 ## Verify
 
 ```
-SHA-256: @SHA256@
+SHA-256: 3b39ab6bed426a59869e6d917753c8d6db8b68b34e422384c7a7403005422388
 ```
 
 ```bash

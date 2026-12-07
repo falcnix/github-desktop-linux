@@ -105,8 +105,9 @@ The app checks for a newer package **every time it starts**:
 - If you dismiss the password prompt, that version is not offered again until
   an even newer one appears.
 - The check is skipped when GitHub Desktop is already running, and when it is
-  opened with an argument (a sign-in callback or an "Open in GitHub Desktop"
-  link), so those are never delayed.
+  opened with a URL or a path (a sign-in callback, an "Open in GitHub Desktop"
+  link, or `github-desktop .`), so those are never delayed. Command-line
+  flags such as `--ozone-platform=wayland` do not affect it.
 
 ```bash
 # Check and install right away (also re-offers a version you dismissed)

@@ -19,6 +19,8 @@
 #                       changes; the release is then tagged v<version>-deb<n>.
 #
 # Environment:
+#   BUILD_HEAP_MB       Heap for upstream's webpack build (default 8192; upstream
+#                       pins 4096, which 3.7.2 outgrew).
 #   DESKTOP_OAUTH_CLIENT_ID / DESKTOP_OAUTH_CLIENT_SECRET
 #                       Optional OAuth app credentials. Without them upstream
 #                       falls back to its development OAuth app, which works
@@ -166,6 +168,25 @@ else
   else
     (cd "$SRC" && yarn install --frozen-lockfile --network-timeout 600000)
   fi
+
+  # Upstream's compile:prod pins webpack's heap to 4 GB through cross-env
+  # (which overrides any NODE_OPTIONS from outside). 3.7.2 needs more than
+  # that and dies with "JavaScript heap out of memory", so raise the limit in
+  # this checkout. GitHub's runners have 16 GB of RAM.
+  node -e '
+    const fs = require("fs"), f = process.argv[1], want = +process.argv[2];
+    const pkg = JSON.parse(fs.readFileSync(f, "utf8"));
+    const s = (pkg.scripts || {})["compile:prod"] || "";
+    const re = /--max[-_]old[-_]space[-_]size=(\d+)/;
+    const m = s.match(re);
+    if (m && +m[1] < want) {
+      pkg.scripts["compile:prod"] = s.replace(re, "--max-old-space-size=" + want);
+      fs.writeFileSync(f, JSON.stringify(pkg, null, 2) + "\n");
+      console.log("raised webpack heap " + m[1] + " -> " + want + " MB");
+    } else {
+      console.log("webpack heap left as is (" + (m ? m[1] + " MB" : "not set") + ")");
+    }
+  ' "$SRC/package.json" "${BUILD_HEAP_MB:-8192}"
 
   log "Building production app"
   if [ "$PM" = npm ]; then

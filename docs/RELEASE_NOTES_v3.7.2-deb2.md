@@ -17,7 +17,7 @@ On `3.6.5-2` or newer, just start GitHub Desktop: it updates itself.
 ## Verify
 
 ```
-SHA-256: @SHA256@
+SHA-256: d995088e115385a0632b033bd23ee35f6555ef4e2b82d177c86eedb0187c2f95
 ```
 
 ```bash

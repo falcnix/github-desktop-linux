@@ -16,27 +16,27 @@ distributes the result for Debian-based distributions.
 | | |
 |---|---|
 | Application | GitHub Desktop `3.7.2` |
-| Package (download) | `github-desktop_3.7.2-1_amd64.deb` |
-| Debian version | `3.7.2-1` |
+| Package (download) | `github-desktop_3.7.2-2_amd64.deb` |
+| Debian version | `3.7.2-2` |
 | Architecture | `amd64` (x86-64) |
 | Electron runtime | `44.11.2` |
 | Built from | [`desktop/desktop`](https://github.com/desktop/desktop) tag [`release-3.7.2`](https://github.com/desktop/desktop/releases/tag/release-3.7.2) (MIT) |
 | License | MIT, see [LICENSE](LICENSE) |
 
 The `.deb` itself is published as a [Release](../../releases) asset rather than
-committed to the repository (it is about 230 MB).
+committed to the repository (it is about 200 MB).
 
 ## Install
 
-Download `github-desktop_3.7.2-1_amd64.deb` from the
+Download `github-desktop_3.7.2-2_amd64.deb` from the
 [latest release](../../releases/latest), then:
 
 ```bash
 # Recommended, resolves dependencies automatically
-sudo apt install ./github-desktop_3.7.2-1_amd64.deb
+sudo apt install ./github-desktop_3.7.2-2_amd64.deb
 
 # Or with dpkg (then fix any missing deps)
-sudo dpkg -i ./github-desktop_3.7.2-1_amd64.deb
+sudo dpkg -i ./github-desktop_3.7.2-2_amd64.deb
 sudo apt-get install -f
 ```
 
@@ -52,21 +52,22 @@ dpkg-query -W github-desktop
 
 | Installed version | How to update |
 |---|---|
-| `3.7.2-1` | Nothing to do. Future releases arrive on their own (see [Updates](#updates)). |
-| `3.6.5-2` | Just start GitHub Desktop. It finds 3.7.2, downloads it, asks for your password and installs it before opening. That first download (about 230 MB) happens before the window appears, so on a slow connection you may prefer the manual install below. |
+| `3.7.2-2` | Nothing to do. Future releases arrive on their own (see [Updates](#updates)). |
+| `3.7.2-1` | Just start GitHub Desktop. It downloads 3.7.2-2 in the background while you work, then installs it the next time you start the app (it asks for your password). |
+| `3.6.5-2` | Just start GitHub Desktop. It downloads 3.7.2-2, asks for your password and installs it before opening. That first download (about 200 MB) happens before the window appears, so on a slow connection you may prefer the manual install below. |
 | `3.6.5-1`, `3.5.13~beta1-1`, or anything older | These versions cannot update themselves. Install the new package once by hand (below); after that, updates are automatic. |
 
 Manual update, for any version:
 
 ```bash
 # Download the package and its checksum
-curl -LO https://github.com/falcnix/github-desktop-linux/releases/download/v3.7.2/github-desktop_3.7.2-1_amd64.deb
-curl -LO https://github.com/falcnix/github-desktop-linux/releases/download/v3.7.2/github-desktop_3.7.2-1_amd64.deb.sha256
-sha256sum -c github-desktop_3.7.2-1_amd64.deb.sha256
+curl -LO https://github.com/falcnix/github-desktop-linux/releases/download/v3.7.2-deb2/github-desktop_3.7.2-2_amd64.deb
+curl -LO https://github.com/falcnix/github-desktop-linux/releases/download/v3.7.2-deb2/github-desktop_3.7.2-2_amd64.deb.sha256
+sha256sum -c github-desktop_3.7.2-2_amd64.deb.sha256
 
 # Close GitHub Desktop, then install over the old version (settings and
 # repositories are kept)
-sudo apt install ./github-desktop_3.7.2-1_amd64.deb
+sudo apt install ./github-desktop_3.7.2-2_amd64.deb
 ```
 
 If you have `3.6.5-2` or newer, `github-desktop-update` does the same thing in
@@ -81,13 +82,13 @@ one step.
 ### Verify the download
 
 ```bash
-sha256sum -c github-desktop_3.7.2-1_amd64.deb.sha256
+sha256sum -c github-desktop_3.7.2-2_amd64.deb.sha256
 ```
 
 Expected SHA-256:
 
 ```
-3b39ab6bed426a59869e6d917753c8d6db8b68b34e422384c7a7403005422388
+d995088e115385a0632b033bd23ee35f6555ef4e2b82d177c86eedb0187c2f95
 ```
 
 Checksums for every release are also kept under [`checksums/`](checksums).

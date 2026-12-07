@@ -9,7 +9,7 @@ transparent and reproducible.
 |---|---|
 | Application | GitHub Desktop |
 | Version | `3.7.2` |
-| Package version | `3.7.2-1` |
+| Package version | `3.7.2-2` |
 | Architecture | `amd64` |
 | Electron | `44.11.2` |
 | Source | [`desktop/desktop`](https://github.com/desktop/desktop) tag [`release-3.7.2`](https://github.com/desktop/desktop/releases/tag/release-3.7.2) |
@@ -137,14 +137,14 @@ Extracted from the `.deb` control file:
 
 ```
 Package: github-desktop
-Version: 3.7.2-1
+Version: 3.7.2-2
 Section: devel
 Priority: optional
 Architecture: amd64
 Depends: libgtk-3-0, libnotify4, libnss3, xdg-utils, libatspi2.0-0, libdrm2, libgbm1, libxcb-dri3-0, libsecret-1-0, kde-cli-tools | kde-runtime | trash-cli | libglib2.0-bin | gvfs, libcurl3-gnutls, curl
 Recommends: libasound2t64 | libasound2 | pulseaudio, gnome-keyring, libnotify-bin, pkexec | policykit-1
 Suggests: gnome-keyring, lsb-release
-Installed-Size: 673990
+Installed-Size: 673991
 Maintainer: falcnix <falcnix@gmail.com>
 Homepage: https://github.com/desktop/desktop
 Description: Simple collaboration from your desktop
@@ -156,7 +156,7 @@ Description: Simple collaboration from your desktop
 
 Upstream commit: `c8f8c5f2feec88db4ed21510d221a4b9fc8cb9f1` (tag `release-3.7.2`).
 Built by workflow run
-[47734222532](https://github.com/falcnix/github-desktop-linux/actions/runs/47734222532)
+[47736411327](https://github.com/falcnix/github-desktop-linux/actions/runs/47736411327)
 with Node 24.22.2 on `ubuntu-22.04`.
 
 ## Verification
@@ -164,7 +164,7 @@ with Node 24.22.2 on `ubuntu-22.04`.
 Each release publishes a SHA-256 checksum alongside the `.deb`:
 
 ```bash
-sha256sum -c github-desktop_3.7.2-1_amd64.deb.sha256
+sha256sum -c github-desktop_3.7.2-2_amd64.deb.sha256
 ```
 
 The checksums of every release are also committed under [`checksums/`](../checksums).

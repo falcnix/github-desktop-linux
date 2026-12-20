@@ -1,0 +1,16 @@
+#!/bin/sh
+# Check for a newer GitHub Desktop package and install it right away,
+# downloading it in the foreground if needed. Also forgets a version whose
+# password prompt was dismissed, or whose install failed, so it is offered again.
+#
+#   github-desktop-update           install a newer package now
+#   github-desktop-update --check   only report whether one is available
+set -u
+here="$(dirname "$(readlink -f "$0")")"
+if [ "${1:-}" = "--check" ]; then
+  # Only report; leave any declined version or retry delay as it is.
+  exec "$here/update-check" --check
+fi
+case "${XDG_CONFIG_HOME:-}" in /*) config_home="$XDG_CONFIG_HOME" ;; *) config_home="$HOME/.config" ;; esac
+rm -f "$config_home/github-desktop-linux/skipped-version" "$config_home/github-desktop-linux/failed-version"
+exec "$here/update-check" --now

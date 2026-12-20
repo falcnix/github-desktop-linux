@@ -30,7 +30,16 @@ upstream projects and their maintainers and contributors.
 - Author: Electron contributors, under the OpenJS Foundation
 - License: [MIT](https://github.com/electron/electron/blob/main/LICENSE)
 - What they made: the cross-platform runtime (Chromium + Node.js) that GitHub
-  Desktop is built on. Version `42.0.1` is bundled in this package.
+  Desktop is built on. Version `44.11.2` is bundled in this package.
+
+## Packaging tool: electron-installer-debian
+
+- Project: [`electron-userland/electron-installer-debian`](https://github.com/electron-userland/electron-installer-debian)
+- Author: the Electron Userland contributors
+- License: MIT
+- What they made: the tool this repository uses to turn the built Electron
+  app into a Debian package, including the dependency derivation for the
+  bundled Electron runtime.
 
 ## Everyone else
 

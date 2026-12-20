@@ -1,0 +1,52 @@
+name: Check for sensitive data
+
+# Fails a push or pull request that adds credentials, private keys or a
+# personal email address to the repository. Runs over every tracked file.
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Scan tracked files
+        run: |
+          set -uo pipefail
+          status=0
+
+          # Tokens, keys and inline credentials. The workflows only ever refer
+          # to secrets as ${{ secrets.NAME }}, which this does not match.
+          creds='gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}'
+          creds="$creds|-----BEGIN [A-Z ]*PRIVATE KEY|sk-ant-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{32,}"
+          creds="$creds|xox[abpors]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}"
+          creds="$creds|(password|passwd|api[_-]?key|access[_-]?token|client[_-]?secret)[[:space:]]*[:=][[:space:]]*[\"']?[A-Za-z0-9/+_.-]{12,}"
+          if git grep -nIE "$creds" -- . ':!packaging/package-lock.json'; then
+            echo "::error::Possible credential committed (see lines above)."
+            status=1
+          fi
+
+          # Personal mailboxes. Use the GitHub no-reply address
+          # (<id>+<login>@users.noreply.github.com) for package metadata.
+          personal='[A-Za-z0-9._%+-]+@(gmail|googlemail|yahoo|outlook|hotmail|live|icloud|me|proton|protonmail|aol|gmx)\.[a-z.]+'
+          if git grep -nIiE "$personal" -- .; then
+            echo "::error::Personal email address committed (see lines above)."
+            status=1
+          fi
+
+          # Files that should never be in the repository.
+          if git ls-files | grep -Ei '(^|/)(node_modules|build|dist)/|\.(deb|rpm|AppImage|pem|key|p12|pfx)$|(^|/)\.env|id_(rsa|ed25519)'; then
+            echo "::error::Build output, packages or key files are tracked (see above)."
+            status=1
+          fi
+
+          [ "$status" -eq 0 ] && echo "No sensitive data found in $(git ls-files | wc -l) tracked files."
+          exit "$status"

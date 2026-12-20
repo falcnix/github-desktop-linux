@@ -1,0 +1,41 @@
+#!/bin/sh
+# Launcher for GitHub Desktop (unofficial Linux package).
+#
+# Installed as /usr/lib/github-desktop/github-desktop and symlinked from
+# /usr/bin/github-desktop. On a normal start it runs the self-update check
+# first, then starts the real Electron binary next to it. The check takes a
+# second or two; it only holds the start longer when a newer package has
+# already been downloaded and is being installed (see update-check).
+#
+# The check is skipped when:
+#   - GITHUB_DESKTOP_NO_UPDATE_CHECK=1 is set;
+#   - the app was given a URL or a path, e.g. a sign-in callback, an
+#     "Open in GitHub Desktop" link or `github-desktop .`: those must reach
+#     the app straight away. Flags such as --ozone-platform=wayland do not
+#     count, so a customised launcher still gets updates;
+#   - GitHub Desktop is already running, since installing would replace its
+#     files underneath it.
+
+set -u
+
+here="$(dirname "$(readlink -f "$0")")"
+
+running() {
+  command -v pgrep >/dev/null 2>&1 &&
+    pgrep -u "$(id -u)" -f "^$here/desktop( |\$)" >/dev/null 2>&1
+}
+
+opens_something() {
+  for arg in "$@"; do
+    case "$arg" in ""|-*) ;; *) return 0 ;; esac
+  done
+  return 1
+}
+
+if [ "${GITHUB_DESKTOP_NO_UPDATE_CHECK:-0}" != "1" ] && ! opens_something "$@" &&
+   [ -x "$here/update-check" ] && ! running; then
+  # Errors in the updater must never stop the app from launching.
+  "$here/update-check" || :
+fi
+
+exec "$here/desktop" "$@"

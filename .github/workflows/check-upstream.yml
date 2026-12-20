@@ -1,0 +1,146 @@
+name: Check upstream for new releases
+
+# Once a day, compare the newest stable upstream desktop/desktop release with
+# the newest stable release published here. When upstream is ahead, start
+# Build .deb for it with auto_publish: the package is built, installed and
+# launched on a clean runner, and published only if all of that passes.
+# Installed copies then update themselves the next time they start.
+#
+# Set the repository variable AUTO_RELEASE to "false" (Settings, Secrets and
+# variables, Actions, Variables) to only open an issue instead of releasing.
+
+on:
+  schedule:
+    - cron: '23 5 * * *' # daily, 05:23 UTC
+  # A change to this file is checked in dry-run mode, so a push never starts
+  # a real build or opens an issue.
+  push:
+    paths:
+      - '.github/workflows/check-upstream.yml'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only report what would happen; start nothing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: check-upstream
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AUTO_RELEASE: ${{ vars.AUTO_RELEASE != 'false' }}
+      DRY_RUN: ${{ github.event_name == 'push' || inputs.dry_run == true }}
+    steps:
+      - name: Compare versions
+        id: cmp
+        run: |
+          set -euo pipefail
+          # releases/latest is the newest stable (non-draft, non-pre-release).
+          upstream_tag="$(gh api repos/desktop/desktop/releases/latest --jq .tag_name)"
+          upstream="${upstream_tag#release-}"
+
+          ours_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' \
+            | sed -E 's/^v//; s/-deb[0-9]+$//' | sort -V | tail -n 1)"
+          ours="${ours_tag:-0.0.0}"
+
+          newest="$(printf '%s\n%s\n' "$ours" "$upstream" | sort -V | tail -n 1)"
+          echo "upstream=$upstream ours=$ours"
+          {
+            echo "upstream=$upstream"
+            echo "upstream_tag=$upstream_tag"
+            echo "ours=$ours"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$newest" = "$upstream" ] && [ "$upstream" != "$ours" ]; then
+            echo "behind=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "behind=false" >> "$GITHUB_OUTPUT"
+            echo "Up to date."
+          fi
+
+      - name: Build and release automatically
+        id: auto
+        if: steps.cmp.outputs.behind == 'true' && env.AUTO_RELEASE == 'true'
+        env:
+          UPSTREAM: ${{ steps.cmp.outputs.upstream }}
+          UPSTREAM_TAG: ${{ steps.cmp.outputs.upstream_tag }}
+          REF: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="v${UPSTREAM}"
+
+          # Never start a second build for the same version.
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$tag\") | if .draft then \"draft\" else \"published\" end" | head -n 1)"
+          running="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-deb.yml/runs?per_page=20" \
+            --jq '[.workflow_runs[] | select(.status != "completed" and .event == "workflow_dispatch")] | length')"
+          echo "release $tag: ${existing:-none}; Build .deb runs in progress: $running"
+
+          if [ "$existing" = "draft" ]; then
+            # An earlier automatic attempt stopped after the draft; a person
+            # should look before it is published.
+            echo "fallback=draft-exists" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -n "$existing" ] || [ "$running" -gt 0 ]; then
+            echo "A release or build for $tag already exists or is running; nothing to do."
+            exit 0
+          fi
+
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run: would start Build .deb for $UPSTREAM_TAG with auto_publish on $REF."
+            exit 0
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/build-deb.yml/dispatches" \
+            -f ref="$REF" \
+            -f "inputs[upstream_ref]=$UPSTREAM_TAG" \
+            -f "inputs[channel]=auto" \
+            -f "inputs[publish_draft_release]=true" \
+            -f "inputs[revision]=1" \
+            -F "inputs[auto_publish]=true"
+          echo "Started Build .deb for $UPSTREAM_TAG; it publishes $tag if the build and smoke test pass."
+
+      - name: Open an issue instead
+        if: >-
+          steps.cmp.outputs.behind == 'true' &&
+          (env.AUTO_RELEASE != 'true' || steps.auto.outputs.fallback == 'draft-exists')
+        env:
+          UPSTREAM: ${{ steps.cmp.outputs.upstream }}
+          OURS: ${{ steps.cmp.outputs.ours }}
+        run: |
+          set -euo pipefail
+          title="Upstream GitHub Desktop ${UPSTREAM} is available (we ship ${OURS})"
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")"
+          if [ -n "$existing" ]; then
+            echo "Issue #$existing already tracks this; nothing to do."
+            exit 0
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run: would open issue: $title"
+            exit 0
+          fi
+          body="$(cat <<EOF
+          Upstream published [release-${UPSTREAM}](https://github.com/desktop/desktop/releases/tag/release-${UPSTREAM}),
+          while the newest release in this repository is \`${OURS}\`.
+
+          Automatic releasing is off, or a draft for v${UPSTREAM} already exists from an
+          earlier attempt. Check the draft (or run **Build .deb** with \`upstream_ref\` set
+          to \`release-${UPSTREAM}\`), then publish it by writing \`v${UPSTREAM}\` into
+          \`CURRENT_RELEASE\` and pushing.
+
+          _Opened automatically by the check-upstream workflow._
+          EOF
+          )"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$body" --jq .html_url

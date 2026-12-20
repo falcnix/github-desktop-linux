@@ -1,0 +1,313 @@
+name: Build .deb
+
+# Builds GitHub Desktop from the upstream desktop/desktop source at the given
+# tag, packages it as a .deb, smoke-tests the package on a clean Ubuntu runner
+# and (optionally) uploads it to a *draft* GitHub Release for review.
+#
+# The build itself is scripts/build-deb.sh; the same script works locally.
+#
+# Runs on demand (pick the upstream tag) and on every push that touches the
+# packaging tooling, so a broken script or config is caught by CI. Only
+# dispatched runs upload to a release. The check-upstream workflow dispatches
+# it with auto_publish when upstream ships a new stable version: the draft is
+# then handed to the publish workflow once the build and smoke test pass, and
+# a failed automatic build opens an issue instead.
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - '.github/workflows/build-deb.yml'
+      - 'scripts/**'
+      - 'packaging/**'
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: 'Upstream desktop/desktop tag or branch to build (e.g. release-4.0.1)'
+        required: true
+        default: 'release-4.0.1'
+      channel:
+        description: 'Release channel baked into the build'
+        type: choice
+        options: [auto, production, beta, test]
+        default: auto
+      publish_draft_release:
+        description: 'Upload the .deb to a draft GitHub Release'
+        type: boolean
+        default: true
+      revision:
+        description: 'Debian package revision (bump to re-release the same upstream version)'
+        required: false
+        default: '1'
+      auto_publish:
+        description: 'Publish the release automatically once the build and smoke test pass'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  # To hand a finished draft to the publish workflow, and to report a failed
+  # automatic build.
+  actions: write
+  issues: write
+
+# Defaults used for push-triggered runs (no inputs available there).
+env:
+  UPSTREAM_REF: ${{ inputs.upstream_ref || 'release-4.0.1' }}
+  CHANNEL: ${{ inputs.channel || 'auto' }}
+  REVISION: ${{ inputs.revision || '1' }}
+  # Only manual runs publish; pushes to the tooling just build and smoke-test,
+  # so a tooling change can never silently replace a release asset.
+  PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_draft_release }}
+
+concurrency:
+  group: build-deb-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ inputs.upstream_ref || 'release-4.0.1' }} (amd64)
+    # Oldest supported Ubuntu LTS so the native modules link against an old
+    # enough glibc for Ubuntu 22.04+ / Debian 12+ users.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Check out packaging repo
+        uses: actions/checkout@v5
+
+      - name: Check out upstream desktop/desktop@${{ env.UPSTREAM_REF }}
+        uses: actions/checkout@v5
+        with:
+          repository: desktop/desktop
+          ref: ${{ env.UPSTREAM_REF }}
+          path: upstream
+          fetch-depth: 1
+
+      - name: Set up Node (version pinned by upstream)
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: upstream/.node-version
+
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential python3 libsecret-1-dev \
+            dpkg-dev fakeroot xvfb desktop-file-utils
+
+      - name: Build and package
+        env:
+          # Optional. Without them upstream uses its development OAuth app.
+          # Scoped to this step only so later steps never see the secret.
+          DESKTOP_OAUTH_CLIENT_ID: ${{ secrets.DESKTOP_OAUTH_CLIENT_ID }}
+          DESKTOP_OAUTH_CLIENT_SECRET: ${{ secrets.DESKTOP_OAUTH_CLIENT_SECRET }}
+        run: |
+          if [ "$CHANNEL" != "auto" ]; then
+            export RELEASE_CHANNEL="$CHANNEL"
+          fi
+          scripts/build-deb.sh --src-tree upstream --out dist --revision "$REVISION"
+
+      - name: Read build info
+        id: info
+        run: |
+          cat dist/build-info.txt
+          while IFS='=' read -r key value; do
+            echo "$key=$value" >> "$GITHUB_OUTPUT"
+          done < dist/build-info.txt
+
+      - name: Smoke test (install on a clean runner and launch)
+        env:
+          DEB_FILE: ${{ steps.info.outputs.deb_file }}
+        run: |
+          set -euxo pipefail
+          sudo apt-get install -y "./dist/${DEB_FILE}"
+          dpkg -s github-desktop | head -n 12
+          test -u /usr/lib/github-desktop/chrome-sandbox
+          test -x /usr/bin/github-desktop
+          test -x /usr/bin/github-desktop-update
+          desktop-file-validate /usr/share/applications/github-desktop.desktop
+
+          # Every Git operation in the app runs the bundled Git (dugite). It
+          # must work from the installed location, including the HTTPS helper
+          # (a symlink to git-remote-http, linked against libcurl3-gnutls).
+          G=/usr/lib/github-desktop/resources/app/git
+          GIT_EXEC_PATH="$G/libexec/git-core" "$G/bin/git" --version
+          GIT_EXEC_PATH="$G/libexec/git-core" "$G/bin/git" ls-remote \
+            https://github.com/desktop/desktop.git HEAD
+
+          # The self-updater must be able to read the installed version and
+          # reach the releases API. Exit 0 = up to date, 10 = a newer package
+          # is published (fine when rebuilding an older tag); anything else is
+          # a broken updater.
+          set +e
+          /usr/lib/github-desktop/update-check --check
+          rc=$?
+          set -e
+          case "$rc" in 0|10) ;; *) echo "::error::update-check failed with $rc"; exit 1 ;; esac
+
+          # The app must still be alive after 20 seconds under a virtual X server.
+          # setsid puts Xvfb, the app and all its helper processes in one
+          # process group so they can be stopped together afterwards. The
+          # update check is skipped so the test never depends on what is
+          # published.
+          GITHUB_DESKTOP_NO_UPDATE_CHECK=1 setsid xvfb-run -a github-desktop > launch.log 2>&1 &
+          pid=$!
+          sleep 20
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "App is running; stopping it."
+            kill -TERM -- "-$pid" 2>/dev/null || true
+            sleep 2
+            kill -KILL -- "-$pid" 2>/dev/null || true
+          else
+            echo "::error::GitHub Desktop exited within 20 seconds of launch"
+            cat launch.log
+            exit 1
+          fi
+          # Chromium crash markers must not appear in the log.
+          if grep -Ei 'segmentation fault|FATAL:.*(sandbox|Check failed)' launch.log; then
+            echo "::error::crash markers found in launch log"
+            cat launch.log
+            exit 1
+          fi
+          sudo apt-get remove -y github-desktop
+          test ! -e /usr/bin/github-desktop-update
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-desktop-${{ steps.info.outputs.app_version }}-amd64-deb
+          path: |
+            dist/*.deb
+            dist/*.sha256
+            dist/build-info.txt
+          if-no-files-found: error
+
+      - name: Create draft release
+        if: ${{ env.PUBLISH == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ steps.info.outputs.app_version }}
+          RELEASE_TAG: ${{ steps.info.outputs.release_tag }}
+          DEB_FILE: ${{ steps.info.outputs.deb_file }}
+          DEB_VERSION: ${{ steps.info.outputs.deb_version }}
+          ELECTRON_VERSION: ${{ steps.info.outputs.electron_version }}
+          UPSTREAM_COMMIT: ${{ steps.info.outputs.upstream_commit }}
+          SHA256: ${{ steps.info.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          tag="$RELEASE_TAG"
+          prerelease=()
+          case "$APP_VERSION" in *-*) prerelease=(--prerelease) ;; esac
+
+          # build-deb.sh already names pre-release files with "." instead of
+          # "~", matching how GitHub names release assets.
+          asset="$DEB_FILE"
+          cat > notes.md <<EOF
+          # GitHub Desktop for Linux, ${tag}
+
+          Unofficial Debian/Ubuntu \`.deb\` build of
+          [GitHub Desktop \`${APP_VERSION}\`](https://github.com/desktop/desktop/releases/tag/release-${APP_VERSION})
+          (commit \`${UPSTREAM_COMMIT}\`), on Electron \`${ELECTRON_VERSION}\`.
+          Debian package version \`${DEB_VERSION}\`, architecture \`amd64\`.
+
+          ## Install
+
+          \`\`\`bash
+          sudo apt install ./${asset}
+          \`\`\`
+
+          ## Verify
+
+          \`\`\`
+          SHA-256: ${SHA256}
+          \`\`\`
+
+          \`\`\`bash
+          sha256sum -c ${asset}.sha256
+          \`\`\`
+
+          ## Updates
+
+          The app checks this repository for a newer package every time it
+          starts and offers to install it. Set
+          \`GITHUB_DESKTOP_NO_UPDATE_CHECK=1\` to turn that off, or run
+          \`github-desktop-update\` to check by hand.
+
+          ## Credits
+
+          All credit for the application goes to the upstream projects:
+
+          - [\`desktop/desktop\`](https://github.com/desktop/desktop): GitHub, Inc. (MIT)
+          - [\`shiftkey/desktop\`](https://github.com/shiftkey/desktop): Linux fork (MIT)
+          - [Electron](https://github.com/electron/electron): runtime (MIT)
+
+          This package is community redistribution only and is not affiliated with or
+          endorsed by GitHub, Inc.
+
+          <sub>Packaged from ${GITHUB_REPOSITORY}@${GITHUB_SHA}</sub>
+          EOF
+
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            is_draft="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+            if [ "$is_draft" != "true" ]; then
+              echo "::notice::Release $tag is already published; not touching its assets."
+              exit 0
+            fi
+            echo "Draft release $tag already exists; replacing its assets and notes."
+            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber \
+              "dist/${DEB_FILE}" "dist/${DEB_FILE}.sha256"
+            # A rebuild is not bit-for-bit identical, so the notes (which
+            # carry the SHA-256 and the packaging commit) must be replaced too.
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" \
+              --title "GitHub Desktop for Linux ${tag}" --notes-file notes.md
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft "${prerelease[@]}" \
+              --title "GitHub Desktop for Linux ${tag}" --notes-file notes.md \
+              "dist/${DEB_FILE}" "dist/${DEB_FILE}.sha256"
+          fi
+          echo "Draft release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}"
+
+      - name: Publish automatically
+        if: ${{ env.PUBLISH == 'true' && inputs.auto_publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.info.outputs.release_tag }}
+          REF: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # The publish workflow re-verifies the package and refuses a draft
+          # built from older packaging before it makes the release public.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/publish-release.yml/dispatches" \
+            -f ref="$REF" -f "inputs[tag]=$RELEASE_TAG"
+          echo "Asked the publish workflow to release $RELEASE_TAG."
+
+      - name: Report a failed automatic build
+        if: ${{ failure() && inputs.auto_publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_REF: ${{ env.UPSTREAM_REF }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Automatic build of ${UPSTREAM_REF} failed"
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")"
+          if [ -n "$existing" ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$existing/comments" \
+              -f body="Failed again: $RUN_URL" > /dev/null
+            exit 0
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$(cat <<EOF
+          The automatic build of upstream \`${UPSTREAM_REF}\` failed, so nothing was
+          published and users stay on the current release.
+
+          Failed run: ${RUN_URL}
+
+          Fix the cause, then run **Build .deb** again for \`${UPSTREAM_REF}\` (tick
+          "Publish the release automatically", or publish the draft by pushing its tag
+          name in \`CURRENT_RELEASE\`).
+
+          _Opened automatically by the Build .deb workflow._
+          EOF
+          )" > /dev/null

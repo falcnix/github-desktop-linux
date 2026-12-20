@@ -7,18 +7,16 @@ transparent and reproducible.
 
 | Field | Value |
 |---|---|
-| Application | GitHub Desktop |
-| Version | `3.7.2` |
-| Package version | `3.7.2-2` |
+| Application | GitHub Desktop, built from [`desktop/desktop`](https://github.com/desktop/desktop) at a `release-*` tag |
 | Architecture | `amd64` |
-| Electron | `44.11.2` |
-| Source | [`desktop/desktop`](https://github.com/desktop/desktop) tag [`release-3.7.2`](https://github.com/desktop/desktop/releases/tag/release-3.7.2) |
 | Packaged by | falcnix &lt;83296245+falcnix@users.noreply.github.com&gt; |
 | Format | Debian binary package (`.deb`) |
 
-Older releases and their provenance are listed in the
-[Releases](../../../releases) page; each release carries its own checksum and
-the exact upstream commit it was built from.
+The notes of each [release](https://github.com/falcnix/github-desktop-linux/releases) record its exact provenance: the
+GitHub Desktop and Electron versions, the upstream commit, the packaging commit
+of this repository that built it, and the package's SHA-256 checksum. The
+package metadata below is what a build from this repository produces (versions
+as of `3.7.2-2`).
 
 ## How the package is built
 
@@ -111,13 +109,15 @@ secrets to use your own.
 ### Publishing a release
 
 1. Run the **Build .deb** workflow for the upstream tag. It uploads the
-   package to a draft release named after the app version (e.g. `v3.7.2`).
+   package to a draft release named after the release tag: `v3.7.2`, or
+   `v3.7.2-deb2` when `revision` is 2. That tag is what goes into `CURRENT_RELEASE`.
 2. Review the draft, update the docs and `checksums/` in git, write the
    release name into [`CURRENT_RELEASE`](../CURRENT_RELEASE) and push:
 
    ```bash
    echo v3.7.2 > CURRENT_RELEASE
-   git commit -am "Release v3.7.2" && git push
+   git add CURRENT_RELEASE README.md NOTICE CREDITS.md docs checksums
+   git commit -m "Release v3.7.2" && git push
    ```
 
    The **Publish release** workflow publishes the draft, creates the git tag
@@ -125,11 +125,27 @@ secrets to use your own.
    when the version contains a `-`), and refuses to publish a draft that has
    no `.deb` attached. It can also be run manually with a release name.
 
-### Staying current
+### Staying current (automatic releases)
 
-The **Check upstream for new releases** workflow runs weekly and opens an
-issue when `desktop/desktop` publishes a version newer than the newest release
-here.
+The **Check upstream for new releases** workflow runs daily. When the newest
+stable `desktop/desktop` release is newer than the newest stable release here,
+it dispatches **Build .deb** for that tag with `auto_publish`. The build runs
+the full smoke test on a clean runner and, only if everything passes, hands the
+draft to **Publish release**, which verifies the package against its checksum,
+refuses a draft built from older packaging, and publishes it as the latest
+release. Installed copies then update themselves on their next start.
+
+- A failed automatic build opens an issue and publishes nothing.
+- A version that already has a release, or a build in progress, is skipped.
+- If a draft for the version already exists from an earlier attempt, an issue
+  is opened instead so a person can look at it first.
+- Set the repository variable `AUTO_RELEASE` to `false` (Settings, Secrets and
+  variables, Actions, Variables) to get only the issue, then publish by hand as
+  described above.
+- Run the workflow by hand with "dry run" ticked to see what it would do.
+
+Scheduled workflows only run from the default branch, so this starts once these
+workflows are on `main`.
 
 ## Package metadata
 

@@ -11,34 +11,33 @@ distributes the result for Debian-based distributions.
 > GitHub, Inc. All credit for the application itself goes to the upstream
 > projects listed under [Credits](#credits).
 
-## What's in this release
+## Current release
 
-| | |
-|---|---|
-| Application | GitHub Desktop `3.7.2` |
-| Package (download) | `github-desktop_3.7.2-2_amd64.deb` |
-| Debian version | `3.7.2-2` |
-| Architecture | `amd64` (x86-64) |
-| Electron runtime | `44.11.2` |
-| Built from | [`desktop/desktop`](https://github.com/desktop/desktop) tag [`release-3.7.2`](https://github.com/desktop/desktop/releases/tag/release-3.7.2) (MIT) |
-| License | MIT, see [LICENSE](LICENSE) |
-
-The `.deb` itself is published as a [Release](../../releases) asset rather than
-committed to the repository (it is about 200 MB).
+The newest package is always on the
+[latest release](https://github.com/falcnix/github-desktop-linux/releases/latest) page. Each release lists the GitHub
+Desktop version, the Electron runtime, the exact upstream commit it was built
+from and the package's SHA-256 checksum. Packages are `amd64` (x86-64), about
+200 MB, and published as release assets rather than committed to the
+repository. New upstream versions are released here automatically (see
+[How new versions arrive](#how-new-versions-arrive)).
 
 ## Install
 
-Download `github-desktop_3.7.2-2_amd64.deb` from the
-[latest release](../../releases/latest), then:
-
 ```bash
-# Recommended, resolves dependencies automatically
-sudo apt install ./github-desktop_3.7.2-2_amd64.deb
+# Download the newest package and its checksum into a fresh folder
+cd "$(mktemp -d)"
+curl -fsSL https://api.github.com/repos/falcnix/github-desktop-linux/releases/latest \
+  | grep -oE '"browser_download_url": *"[^"]+_amd64\.deb(\.sha256)?"' \
+  | cut -d'"' -f4 | xargs -n1 curl -fLO
 
-# Or with dpkg (then fix any missing deps)
-sudo dpkg -i ./github-desktop_3.7.2-2_amd64.deb
-sudo apt-get install -f
+# Check it, then install (apt resolves the dependencies)
+sha256sum -c github-desktop_*_amd64.deb.sha256
+sudo apt install ./github-desktop_*_amd64.deb
 ```
+
+Or download the `.deb` and `.sha256` from the
+[latest release](https://github.com/falcnix/github-desktop-linux/releases/latest) page in your browser and run the last
+two commands in the folder you saved them to.
 
 Launch from your application menu, or run `github-desktop` from a terminal.
 
@@ -52,46 +51,27 @@ dpkg-query -W github-desktop
 
 | Installed version | How to update |
 |---|---|
-| `3.7.2-2` | Nothing to do. Future releases arrive on their own (see [Updates](#updates)). |
-| `3.7.2-1` | Just start GitHub Desktop. It downloads 3.7.2-2 in the background while you work, then installs it the next time you start the app (it asks for your password). |
-| `3.6.5-2` | Just start GitHub Desktop. It downloads 3.7.2-2, asks for your password and installs it before opening. That first download (about 200 MB) happens before the window appears, so on a slow connection you may prefer the manual install below. |
-| `3.6.5-1`, `3.5.13~beta1-1`, or anything older | These versions cannot update themselves. Install the new package once by hand (below); after that, updates are automatic. |
+| `3.6.5-2` or newer | Nothing to do: the app updates itself (see [Updates](#updates)). To update right away, run `github-desktop-update`. |
+| `3.6.5-1`, `3.5.13~beta1-1`, or older | These versions cannot update themselves. Close GitHub Desktop and run the [Install](#install) commands once; your settings and repositories are kept. From then on updates are automatic. |
 
-Manual update, for any version:
-
-```bash
-# Download the package and its checksum
-curl -LO https://github.com/falcnix/github-desktop-linux/releases/download/v3.7.2-deb2/github-desktop_3.7.2-2_amd64.deb
-curl -LO https://github.com/falcnix/github-desktop-linux/releases/download/v3.7.2-deb2/github-desktop_3.7.2-2_amd64.deb.sha256
-sha256sum -c github-desktop_3.7.2-2_amd64.deb.sha256
-
-# Close GitHub Desktop, then install over the old version (settings and
-# repositories are kept)
-sudo apt install ./github-desktop_3.7.2-2_amd64.deb
-```
-
-If you have `3.6.5-2` or newer, `github-desktop-update` does the same thing in
-one step.
+> [!NOTE]
+> Two older versions need a hand in some cases:
+>
+> - `3.6.5-2` downloads its first update before the window opens, with a
+>   15-minute limit. On connections slower than about 2 Mbit/s it cannot
+>   finish, so use the [Install](#install) commands instead.
+> - `3.7.2-1` skips the update check when its launcher is given flags (for
+>   example `--ozone-platform=wayland` added to the menu entry). If you
+>   customised it, run `github-desktop-update` once.
+>
+> Newer versions download in the background while you work and are not
+> affected.
 
 > [!NOTE]
 > For pre-release builds the Debian version contains a `~` (for example
 > `3.5.13~beta1-1`), but the file is named with a `.` instead
 > (`github-desktop_3.5.13.beta1-1_amd64.deb`) because GitHub does not allow
 > `~` in release asset names. The installed package version still has the `~`.
-
-### Verify the download
-
-```bash
-sha256sum -c github-desktop_3.7.2-2_amd64.deb.sha256
-```
-
-Expected SHA-256:
-
-```
-d995088e115385a0632b033bd23ee35f6555ef4e2b82d177c86eedb0187c2f95
-```
-
-Checksums for every release are also kept under [`checksums/`](checksums).
 
 ## Updates
 
@@ -123,9 +103,21 @@ GITHUB_DESKTOP_NO_UPDATE_CHECK=1 github-desktop
 
 The check needs `curl` (a dependency) and, for the prompt and notifications,
 `pkexec` and `libnotify-bin` (recommended packages, installed by default with
-`apt install`). Without them it only reports that an update exists. It never
+`apt install`). Without `pkexec` it can only report that an update exists: as a
+desktop notification when `libnotify-bin` is installed, otherwise in the
+terminal. It never
 installs pre-release builds automatically. Downloads are kept in
 `~/.cache/github-desktop-linux` until they are installed.
+
+### How new versions arrive
+
+Once a day a GitHub Actions job compares the newest stable upstream GitHub
+Desktop release with the newest release here. When upstream is ahead it builds
+the new version from source, installs it on a clean Ubuntu machine, checks the
+sandbox, launcher, desktop entry and bundled Git, launches the app, and only
+then publishes it. Installed copies pick it up the next time they start. If
+the build or any check fails, nothing is published and an issue is opened
+instead. Upstream pre-releases (betas) are never published automatically.
 
 ## Uninstall
 
@@ -166,8 +158,9 @@ at a release tag, runs upstream's own production build, packages the result
 with `electron-installer-debian` using the configuration in
 [`packaging/`](packaging), installs and launches the package on a clean Ubuntu
 runner, and uploads it to a draft release. The same steps run locally with
-`scripts/build-deb.sh`. A weekly workflow opens an issue when upstream
-publishes a newer version than the one shipped here.
+`scripts/build-deb.sh`. A daily workflow builds, tests and publishes each new
+stable upstream version automatically (see
+[How new versions arrive](#how-new-versions-arrive)).
 
 ## Credits
 

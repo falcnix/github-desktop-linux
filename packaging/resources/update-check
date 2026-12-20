@@ -238,7 +238,7 @@ install_now() {
   case "$status" in
     126)
       # The user dismissed the password dialog: respect that for this version,
-      # and do not keep a 232 MB download they declined.
+      # and do not keep a download they declined.
       printf '%s\n' "$latest" > "$CONFIG_DIR/skipped-version"
       rm -f "$deb_file" "$sum_file"
       notify "GitHub Desktop update skipped" \

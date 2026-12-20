@@ -14,7 +14,7 @@ sudo apt install ./github-desktop_3.7.2-1_amd64.deb
 ```
 
 Already on `3.6.5-2` (the `v3.6.5-deb2` release)? Start GitHub Desktop and it
-updates itself: it downloads this package (about 230 MB), asks for your
+updates itself: it downloads this package (about 200 MB), asks for your
 password and installs it before opening. On a slow connection that first
 download can take several minutes before the window appears; if you would
 rather not wait, install the file above by hand instead. From this version on

@@ -6,10 +6,11 @@
 #   github-desktop-update           install a newer package now
 #   github-desktop-update --check   only report whether one is available
 set -u
-case "${XDG_CONFIG_HOME:-}" in /*) config_home="$XDG_CONFIG_HOME" ;; *) config_home="$HOME/.config" ;; esac
-rm -f "$config_home/github-desktop-linux/skipped-version" "$config_home/github-desktop-linux/failed-version"
 here="$(dirname "$(readlink -f "$0")")"
 if [ "${1:-}" = "--check" ]; then
+  # Only report; leave any declined version or retry delay as it is.
   exec "$here/update-check" --check
 fi
+case "${XDG_CONFIG_HOME:-}" in /*) config_home="$XDG_CONFIG_HOME" ;; *) config_home="$HOME/.config" ;; esac
+rm -f "$config_home/github-desktop-linux/skipped-version" "$config_home/github-desktop-linux/failed-version"
 exec "$here/update-check" --now

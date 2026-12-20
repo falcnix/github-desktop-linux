@@ -7,8 +7,11 @@ name: Build .deb
 # The build itself is scripts/build-deb.sh; the same script works locally.
 #
 # Runs on demand (pick the upstream tag) and on every push that touches the
-# packaging tooling, so a broken script or config is caught by CI. Only manual
-# runs upload to a release.
+# packaging tooling, so a broken script or config is caught by CI. Only
+# dispatched runs upload to a release. The check-upstream workflow dispatches
+# it with auto_publish when upstream ships a new stable version: the draft is
+# then handed to the publish workflow once the build and smoke test pass, and
+# a failed automatic build opens an issue instead.
 
 on:
   push:
@@ -36,9 +39,17 @@ on:
         description: 'Debian package revision (bump to re-release the same upstream version)'
         required: false
         default: '1'
+      auto_publish:
+        description: 'Publish the release automatically once the build and smoke test pass'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+  # To hand a finished draft to the publish workflow, and to report a failed
+  # automatic build.
+  actions: write
+  issues: write
 
 # Defaults used for push-triggered runs (no inputs available there).
 env:
@@ -256,3 +267,47 @@ jobs:
               "dist/${DEB_FILE}" "dist/${DEB_FILE}.sha256"
           fi
           echo "Draft release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}"
+
+      - name: Publish automatically
+        if: ${{ env.PUBLISH == 'true' && inputs.auto_publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.info.outputs.release_tag }}
+          REF: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # The publish workflow re-verifies the package and refuses a draft
+          # built from older packaging before it makes the release public.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/publish-release.yml/dispatches" \
+            -f ref="$REF" -f "inputs[tag]=$RELEASE_TAG"
+          echo "Asked the publish workflow to release $RELEASE_TAG."
+
+      - name: Report a failed automatic build
+        if: ${{ failure() && inputs.auto_publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_REF: ${{ env.UPSTREAM_REF }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Automatic build of ${UPSTREAM_REF} failed"
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")"
+          if [ -n "$existing" ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$existing/comments" \
+              -f body="Failed again: $RUN_URL" > /dev/null
+            exit 0
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$(cat <<EOF
+          The automatic build of upstream \`${UPSTREAM_REF}\` failed, so nothing was
+          published and users stay on the current release.
+
+          Failed run: ${RUN_URL}
+
+          Fix the cause, then run **Build .deb** again for \`${UPSTREAM_REF}\` (tick
+          "Publish the release automatically", or publish the draft by pushing its tag
+          name in \`CURRENT_RELEASE\`).
+
+          _Opened automatically by the Build .deb workflow._
+          EOF
+          )" > /dev/null

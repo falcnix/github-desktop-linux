@@ -87,7 +87,7 @@ git clone https://github.com/falcnix/github-desktop-linux.git
 cd github-desktop-linux
 
 # Build a specific upstream release (clones into ./build, output in ./dist)
-scripts/build-deb.sh --ref release-3.7.2
+scripts/build-deb.sh --ref release-4.0.1
 
 # Or package an upstream checkout you already have
 scripts/build-deb.sh --src-tree ~/src/desktop --out dist
@@ -186,4 +186,4 @@ Each release publishes a SHA-256 checksum alongside the `.deb`:
 sha256sum -c github-desktop_3.7.2-2_amd64.deb.sha256
 ```
 
-The checksums of every release are also committed under [`checksums/`](../checksums).
+Releases published by hand also have their checksum committed under [`checksums/`](../checksums); for automatic releases the release page is the record.

@@ -13,7 +13,7 @@ transparent and reproducible.
 | Architecture | `amd64` |
 | Electron | `44.11.2` |
 | Source | [`desktop/desktop`](https://github.com/desktop/desktop) tag [`release-3.7.2`](https://github.com/desktop/desktop/releases/tag/release-3.7.2) |
-| Packaged by | falcnix &lt;falcnix@gmail.com&gt; |
+| Packaged by | falcnix &lt;83296245+falcnix@users.noreply.github.com&gt; |
 | Format | Debian binary package (`.deb`) |
 
 Older releases and their provenance are listed in the
@@ -145,7 +145,7 @@ Depends: libgtk-3-0, libnotify4, libnss3, xdg-utils, libatspi2.0-0, libdrm2, lib
 Recommends: libasound2t64 | libasound2 | pulseaudio, gnome-keyring, libnotify-bin, pkexec | policykit-1
 Suggests: gnome-keyring, lsb-release
 Installed-Size: 673991
-Maintainer: falcnix <falcnix@gmail.com>
+Maintainer: falcnix <83296245+falcnix@users.noreply.github.com>
 Homepage: https://github.com/desktop/desktop
 Description: Simple collaboration from your desktop
  GitHub Desktop is an open source, Electron-based Git client. This is an 
@@ -153,6 +153,9 @@ Description: Simple collaboration from your desktop
  Linux distributions; it is not affiliated with or supported by GitHub, Inc. 
  Packaging: https://github.com/falcnix/github-desktop-linux
 ```
+
+The maintainer address above is the one future packages use; packages up to
+`3.7.2-2` were built with an older address.
 
 Upstream commit: `c8f8c5f2feec88db4ed21510d221a4b9fc8cb9f1` (tag `release-3.7.2`).
 Built by workflow run

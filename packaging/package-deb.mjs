@@ -20,7 +20,7 @@ const { values: args } = parseArgs({
     icon: { type: 'string' },
     arch: { type: 'string', default: 'amd64' },
     revision: { type: 'string', default: '1' },
-    maintainer: { type: 'string', default: 'falcnix <falcnix@gmail.com>' },
+    maintainer: { type: 'string', default: 'falcnix <83296245+falcnix@users.noreply.github.com>' },
     help: { type: 'boolean', short: 'h', default: false },
   },
 })

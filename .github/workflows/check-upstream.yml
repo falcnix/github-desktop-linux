@@ -12,6 +12,11 @@ name: Check upstream for new releases
 on:
   schedule:
     - cron: '23 5 * * *' # daily, 05:23 UTC
+  # A change to this file is checked in dry-run mode, so a push never starts
+  # a real build or opens an issue.
+  push:
+    paths:
+      - '.github/workflows/check-upstream.yml'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -35,7 +40,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       AUTO_RELEASE: ${{ vars.AUTO_RELEASE != 'false' }}
-      DRY_RUN: ${{ inputs.dry_run == true }}
+      DRY_RUN: ${{ github.event_name == 'push' || inputs.dry_run == true }}
     steps:
       - name: Compare versions
         id: cmp

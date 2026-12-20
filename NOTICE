@@ -5,9 +5,10 @@ This repository redistributes a Linux build of GitHub Desktop. It is an
 unofficial, community-maintained package and is NOT affiliated with, endorsed
 by, or supported by GitHub, Inc.
 
-The distributed binary packages (currently github-desktop_3.7.2-2_amd64.deb)
-contain software owned and copyrighted by its respective upstream authors,
-redistributed here under the terms of the MIT License.
+The distributed binary packages (github-desktop_<version>_amd64.deb, published
+on this repository's Releases page) contain software owned and copyrighted by
+its respective upstream authors, redistributed here under the terms of the MIT
+License.
 
 --------------------------------------------------------------------------------
 Upstream components and attribution

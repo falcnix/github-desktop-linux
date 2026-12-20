@@ -16,7 +16,7 @@ The notes of each [release](https://github.com/falcnix/github-desktop-linux/rele
 GitHub Desktop and Electron versions, the upstream commit, the packaging commit
 of this repository that built it, and the package's SHA-256 checksum. The
 package metadata below is what a build from this repository produces (versions
-as of `3.7.2-2`).
+as of `4.0.1-1`).
 
 ## How the package is built
 
@@ -153,14 +153,14 @@ Extracted from the `.deb` control file:
 
 ```
 Package: github-desktop
-Version: 3.7.2-2
+Version: 4.0.1-1
 Section: devel
 Priority: optional
 Architecture: amd64
 Depends: libgtk-3-0, libnotify4, libnss3, xdg-utils, libatspi2.0-0, libdrm2, libgbm1, libxcb-dri3-0, libsecret-1-0, kde-cli-tools | kde-runtime | trash-cli | libglib2.0-bin | gvfs, libcurl3-gnutls, curl
 Recommends: libasound2t64 | libasound2 | pulseaudio, gnome-keyring, libnotify-bin, pkexec | policykit-1
 Suggests: gnome-keyring, lsb-release
-Installed-Size: 673991
+Installed-Size: 674897
 Maintainer: falcnix <83296245+falcnix@users.noreply.github.com>
 Homepage: https://github.com/desktop/desktop
 Description: Simple collaboration from your desktop
@@ -170,12 +170,12 @@ Description: Simple collaboration from your desktop
  Packaging: https://github.com/falcnix/github-desktop-linux
 ```
 
-The maintainer address above is the one future packages use; packages up to
-`3.7.2-2` were built with an older address.
+Packages up to `3.7.2-2` were built with an older maintainer address; `4.0.1-1`
+and later use the one above.
 
-Upstream commit: `c8f8c5f2feec88db4ed21510d221a4b9fc8cb9f1` (tag `release-3.7.2`).
+Upstream commit: `53be01dadf55cbbdd494838c7b3e6492ab86d317` (tag `release-4.0.1`).
 Built by workflow run
-[47736411327](https://github.com/falcnix/github-desktop-linux/actions/runs/47736411327)
+[50601003949](https://github.com/falcnix/github-desktop-linux/actions/runs/50601003949)
 with Node 24.22.2 on `ubuntu-22.04`.
 
 ## Verification
@@ -183,7 +183,7 @@ with Node 24.22.2 on `ubuntu-22.04`.
 Each release publishes a SHA-256 checksum alongside the `.deb`:
 
 ```bash
-sha256sum -c github-desktop_3.7.2-2_amd64.deb.sha256
+sha256sum -c github-desktop_4.0.1-1_amd64.deb.sha256
 ```
 
 Releases published by hand also have their checksum committed under [`checksums/`](../checksums); for automatic releases the release page is the record.
